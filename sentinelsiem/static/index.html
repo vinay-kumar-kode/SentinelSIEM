@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SentinelSIEM</title>
+<link rel="icon" href="/static/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/app.css">
+<script src="/static/theme.js"></script>
+</head>
+<body>
+
+<!-- ============================== top bar ============================== -->
+<header class="topbar">
+  <button class="icon-btn" id="navToggle" aria-label="Toggle menu"><span class="ico" data-icon="menu"></span></button>
+  <a class="brand" href="#/overview"><img src="/static/logo.svg" alt=""><span>Sentinel<b>SIEM</b></span></a>
+  <nav class="crumbs" id="crumbs" aria-label="Breadcrumb"></nav>
+  <div class="spacer"></div>
+  <label class="range-pick" title="Time range">
+    <span class="ico" data-icon="clock"></span>
+    <span class="sr-only">Time range</span>
+    <select id="range">
+      <option value="900">Last 15 minutes</option>
+      <option value="3600">Last 1 hour</option>
+      <option value="21600">Last 6 hours</option>
+      <option value="86400">Last 24 hours</option>
+      <option value="604800">Last 7 days</option>
+      <option value="2592000">Last 30 days</option>
+      <option value="all">All time</option>
+    </select>
+  </label>
+  <label class="auto-toggle" title="Refresh the page data automatically"><input type="checkbox" id="auto"><span class="txt">Auto-refresh</span></label>
+  <button class="icon-btn" id="refreshBtn" title="Refresh now" aria-label="Refresh now"><span class="ico" data-icon="refresh"></span></button>
+  <div class="live" id="live" title="Connection to the SIEM server"><span class="dot" id="liveDot"></span><span class="txt" id="liveTxt">connecting…</span></div>
+  <button class="icon-btn" id="themeBtn" title="Switch light / dark theme" aria-label="Switch theme"><span class="ico" data-icon="theme"></span></button>
+  <div class="menu-wrap">
+    <button class="icon-btn" id="bellBtn" title="Notifications" aria-label="Notifications"><span class="ico" data-icon="bell"></span><span class="badge-count hidden" id="bellCount">0</span></button>
+    <div class="dropdown bell-menu" id="bellMenu"></div>
+  </div>
+  <div class="menu-wrap">
+    <button class="icon-btn" id="userBtn" aria-label="Account"><span class="avatar" id="avatar">A</span><span id="userName">admin</span></button>
+    <div class="dropdown" id="userMenu">
+      <div class="dd-head"><div id="userMenuName" style="font-weight:650">admin</div><div class="muted small" id="userMenuHost"></div></div>
+      <a class="dd-item" href="#/settings"><span class="ico" data-icon="settings"></span>Server status &amp; password</a>
+      <button class="dd-item" id="logoutBtn"><span class="ico" data-icon="logout"></span>Log out</button>
+    </div>
+  </div>
+</header>
+
+<aside class="sidenav" id="sidenav" aria-label="Modules"></aside>
+<div class="scrim" id="scrim"></div>
+
+<main class="main" id="main">
+
+<!-- ============================== OVERVIEW ============================== -->
+<section class="page" id="p-overview">
+  <div class="page-head">
+    <div><h1>Overview</h1><p class="sub" id="ovSub">Security posture across all agents</p></div>
+  </div>
+  <div class="grid">
+    <div class="panel span-4">
+      <div class="panel-h"><h3>Agents summary</h3><a class="link" data-go="agents">View agents</a></div>
+      <div id="ovAgents"></div>
+    </div>
+    <div class="panel span-8">
+      <div class="panel-h"><h3>Security alerts <small id="ovRangeLbl"></small></h3><a class="link" data-go="hunting">Open Threat Hunting</a></div>
+      <div class="sev-tiles" id="ovTiles"></div>
+    </div>
+  </div>
+  <div class="modules" id="ovModules"></div>
+  <div class="panel" style="margin-bottom:14px">
+    <div class="panel-h"><h3 class="live-h"><span class="dot on" id="ovLiveDot"></span>Latest security events <small>updates live</small></h3><a class="link" data-go="hunting">View all</a></div>
+    <div class="table-wrap" id="ovLatest"></div>
+  </div>
+  <div class="grid">
+    <div class="panel span-8">
+      <div class="panel-h"><h3>Alert level evolution</h3><div class="actions"><button class="btn ghost sm tbl-toggle" data-table-for="ovEvolution">Table</button></div></div>
+      <div class="chart" id="ovEvolution"></div>
+    </div>
+    <div class="panel span-4">
+      <div class="panel-h"><h3>Top MITRE ATT&amp;CK techniques</h3><a class="link" data-go="mitre">Matrix</a></div>
+      <div id="ovTech"></div>
+    </div>
+    <div class="panel span-4">
+      <div class="panel-h"><h3>Top tactics</h3></div>
+      <div id="ovTactics"></div>
+    </div>
+    <div class="panel span-4">
+      <div class="panel-h"><h3>Top attackers <small>source IP</small></h3></div>
+      <div id="ovAttackers"></div>
+    </div>
+    <div class="panel span-4">
+      <div class="panel-h"><h3>Top 5 agents</h3></div>
+      <div id="ovTopAgents"></div>
+    </div>
+    <div class="panel span-7">
+      <div class="panel-h"><h3>Alerts summary <small>by rule</small></h3><a class="link" data-go="rules">All rules</a></div>
+      <div class="table-wrap" id="ovRules"></div>
+    </div>
+    <div class="panel span-5">
+      <div class="panel-h"><h3>Events ingested <small id="ovEventsTotal"></small></h3><div class="actions"><button class="btn ghost sm tbl-toggle" data-table-for="ovEvents">Table</button></div></div>
+      <div class="chart" id="ovEvents"></div>
+      <div class="panel-h" style="margin-top:12px"><h3>By log source</h3><a class="link" data-go="discover">Discover</a></div>
+      <div id="ovSources"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ THREAT HUNTING ============================ -->
+<section class="page" id="p-hunting">
+  <div class="page-head">
+    <div><h1>Threat Hunting</h1><p class="sub">Every rule hit, newest first. Click a row to see the full alert document.</p></div>
+    <div class="btn-row"><a class="btn" id="hExport" href="#">Export CSV</a></div>
+  </div>
+  <div class="querybar">
+    <label class="qinput"><span class="ico" data-icon="search"></span><span class="sr-only">Search alerts</span>
+      <input id="hq" placeholder='rule_id:PROC-001   level:>=12   technique:T1046   agent:kali   ip:10.0.0.5   "nmap"' autocomplete="off" spellcheck="false"></label>
+    <select class="input" id="hSev" aria-label="Severity">
+      <option value="">All severities</option><option value="critical">Critical</option><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option>
+    </select>
+    <button class="btn primary" id="hGo">Search</button>
+  </div>
+  <div class="chips" id="hChips"></div>
+  <div class="kpis" id="hKpis"></div>
+  <div class="grid">
+    <div class="panel span-8">
+      <div class="panel-h"><h3>Alert level evolution</h3><div class="actions"><button class="btn ghost sm tbl-toggle" data-table-for="hEvolution">Table</button></div></div>
+      <div class="chart" id="hEvolution"></div>
+    </div>
+    <div class="panel span-4">
+      <div class="panel-h"><h3>Top tactics</h3></div>
+      <div id="hTactics"></div>
+    </div>
+  </div>
+  <div class="panel flush">
+    <div class="panel-h"><h3>Security events <small id="hCount"></small></h3></div>
+    <div class="table-wrap" id="hTable"></div>
+    <div class="pager" id="hPager"></div>
+  </div>
+</section>
+
+<!-- ============================== MITRE ATT&CK ============================== -->
+<section class="page" id="p-mitre">
+  <div class="page-head">
+    <div><h1>MITRE ATT&amp;CK</h1><p class="sub">Alerts mapped to adversary tactics and techniques. Click a technique for the rules and alerts behind it.</p></div>
+  </div>
+  <div class="grid">
+    <div class="panel span-6"><div class="panel-h"><h3>Alerts by tactic</h3></div><div id="mTactics"></div></div>
+    <div class="panel span-6"><div class="panel-h"><h3>Top techniques</h3></div><div id="mTop"></div></div>
+  </div>
+  <div class="panel">
+    <div class="panel-h">
+      <h3>ATT&amp;CK matrix <small id="mTotal"></small></h3>
+      <div class="actions">
+        <span class="heat-legend" aria-hidden="true">0 <i style="background:var(--surface-2);border:1px solid var(--border)"></i><i style="background:var(--seq-1)"></i><i style="background:var(--seq-2)"></i><i style="background:var(--seq-3)"></i><i style="background:var(--seq-4)"></i><i style="background:var(--seq-5)"></i> most alerts</span>
+        <label class="auto-toggle"><input type="checkbox" id="mHide"> Only techniques with alerts</label>
+      </div>
+    </div>
+    <div class="matrix-wrap"><div class="matrix" id="mMatrix"></div></div>
+  </div>
+</section>
+
+<!-- ============================== INCIDENTS ============================== -->
+<section class="page" id="p-incidents">
+  <div class="page-head">
+    <div><h1>Incidents</h1><p class="sub">Alerts grouped by rule and attacker. Triage them: investigate, write notes, close or mark false positive.</p></div>
+    <div class="btn-row"><a class="btn" id="iExport" href="#">Export CSV</a></div>
+  </div>
+  <div class="tabs" id="iTabs" role="tablist"></div>
+  <div class="querybar">
+    <label class="qinput"><span class="ico" data-icon="search"></span><span class="sr-only">Filter incidents</span><input id="iq" placeholder="Filter by rule, IP, agent or notes" autocomplete="off"></label>
+    <select class="input" id="iSev" aria-label="Severity">
+      <option value="">All severities</option><option value="critical">Critical</option><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option>
+    </select>
+  </div>
+  <div class="panel flush"><div class="table-wrap" id="iTable"></div></div>
+</section>
+
+<!-- ============================== DISCOVER ============================== -->
+<section class="page" id="p-discover">
+  <div class="page-head">
+    <div><h1>Discover</h1><p class="sub">Every raw event the SIEM collected (logs, network sensor, process monitor, FIM). Click a row to expand it.</p></div>
+    <div class="btn-row"><a class="btn" id="dExport" href="#">Export CSV</a></div>
+  </div>
+  <div class="querybar">
+    <label class="qinput"><span class="ico" data-icon="search"></span><span class="sr-only">Search events</span>
+      <input id="dq" placeholder='src_ip:192.168.56.101  source:sshd  action:login_failed  process:nmap  "union select"  -source:netsensor' autocomplete="off" spellcheck="false"></label>
+    <button class="btn primary" id="dGo">Search</button>
+  </div>
+  <div class="chips" id="dChips"></div>
+  <div class="panel" style="margin-bottom:14px">
+    <div class="panel-h"><h3>Events over time <small id="dCount"></small></h3></div>
+    <div class="chart" id="dHist"></div>
+  </div>
+  <div class="panel flush">
+    <div class="table-wrap" id="dTable"></div>
+    <div class="pager" id="dPager"></div>
+  </div>
+</section>
+
+<!-- =========================== FILE INTEGRITY =========================== -->
+<section class="page" id="p-fim">
+  <div class="page-head">
+    <div><h1>File Integrity Monitoring</h1><p class="sub">Changes to critical files: accounts, sudoers, SSH keys, cron, systemd, PAM, shell start-up files.</p></div>
+  </div>
+  <div class="kpis" id="fKpis"></div>
+  <div class="panel flush" style="margin-bottom:14px">
+    <div class="panel-h"><h3>Recent file changes</h3><a class="link" data-hunt="source:fim">Alerts in Threat Hunting</a></div>
+    <div class="table-wrap" id="fEvents"></div>
+  </div>
+  <div class="panel flush">
+    <div class="panel-h"><h3>Monitored files <small id="fScan"></small></h3></div>
+    <div class="table-wrap" id="fFiles"></div>
+  </div>
+</section>
+
+<!-- ============================== AGENTS ============================== -->
+<section class="page" id="p-agents">
+  <div class="page-head">
+    <div><h1>Agents</h1><p class="sub">Machines sending data to this SIEM. Agent 000 is this server (local sensor, process monitor, FIM and logs).</p></div>
+  </div>
+  <div class="kpis" id="aKpis"></div>
+  <div class="panel flush" style="margin-bottom:14px"><div class="table-wrap" id="aTable"></div></div>
+  <div class="panel setup">
+    <div class="panel-h"><h3>Deploy a new agent</h3></div>
+    <p>The SIEM address as seen from your browser is <code class="sipv"></code>. Replace it if the other machine reaches the SIEM through another IP.</p>
+    <h4>Metasploitable 2 / any old Linux (syslog + Apache, vsftpd, Samba logs)</h4>
+<pre>wget http://<span class="sipv"></span>:<span class="wport"></span>/agent/forward_logs.sh -O /tmp/f.sh
+sudo sh /tmp/f.sh <span class="sipv"></span>          # stop with:  sudo sh /tmp/f.sh stop</pre>
+    <h4>Ubuntu / Debian / Kali / any rsyslog host</h4>
+<pre>echo '*.* @<span class="sipv"></span>:514' | sudo tee /etc/rsyslog.d/90-sentinelsiem.conf
+sudo systemctl restart rsyslog
+logger -p auth.info "hello SentinelSIEM"        # test: appears in Discover</pre>
+    <h4>Scripts / other tools (HTTP API)</h4>
+<pre>curl -X POST http://<span class="sipv"></span>:<span class="wport"></span>/api/ingest -H 'Content-Type: application/json' \
+     -d '{"source":"sshd","message":"Failed password for root from 10.0.0.66 port 4242 ssh2"}'</pre>
+    <h4>Network sensor</h4>
+    <p>Started with <code>sudo</code>, SentinelSIEM sniffs every interface (including loopback) and detects scans, ARP spoofing,
+      Metasploit exploits, shells, SQLi/XSS in HTTP and cleartext passwords, with no agent needed. To watch traffic between two
+      other VMs, run it on a third VM with the VirtualBox adapter in <i>Promiscuous mode: Allow All</i>.</p>
+  </div>
+</section>
+
+<!-- ============================== RULES ============================== -->
+<section class="page" id="p-rules">
+  <div class="page-head">
+    <div><h1>Rules</h1><p class="sub">Detection rules with their Wazuh-style level (0-15), MITRE ATT&amp;CK mapping and how to trigger them. Edit <code>sentinelsiem/rules.py</code> to add your own.</p></div>
+  </div>
+  <div class="querybar">
+    <label class="qinput"><span class="ico" data-icon="search"></span><span class="sr-only">Filter rules</span><input id="rq" placeholder="Filter rules: nmap, T1046, brute force, PROC-…" autocomplete="off"></label>
+    <select class="input" id="rModule" aria-label="Module"><option value="">All modules</option></select>
+    <select class="input" id="rSev" aria-label="Severity">
+      <option value="">All severities</option><option value="critical">Critical</option><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option>
+    </select>
+  </div>
+  <div class="panel flush"><div class="table-wrap" id="rTable"></div></div>
+</section>
+
+<!-- ============================== SETTINGS ============================== -->
+<section class="page" id="p-settings">
+  <div class="page-head">
+    <div><h1>Server status</h1><p class="sub" id="sSub"></p></div>
+  </div>
+  <div class="panel" style="margin-bottom:14px">
+    <div class="panel-h"><h3>Modules</h3></div>
+    <div class="mod-list" id="sModules"></div>
+  </div>
+  <div class="kpis" id="sKpis"></div>
+  <div class="grid">
+    <div class="panel span-6">
+      <div class="panel-h"><h3>Database</h3></div>
+      <div class="kv" id="sDb"></div>
+    </div>
+    <div class="panel span-6">
+      <div class="panel-h"><h3>Change password</h3></div>
+      <form id="pwForm" autocomplete="off">
+        <div class="form-row"><label for="pwCur">Current password</label><input class="input" id="pwCur" type="password" autocomplete="current-password"></div>
+        <div class="form-row"><label for="pwNew">New password</label><input class="input" id="pwNew" type="password" autocomplete="new-password"></div>
+        <div class="form-row"><label for="pwNew2">Repeat new password</label><input class="input" id="pwNew2" type="password" autocomplete="new-password"></div>
+        <button class="btn primary" type="submit">Save password</button> <span class="muted small" id="pwMsg"></span>
+      </form>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<div class="drawer-scrim" id="drawerScrim"></div>
+<aside class="drawer" id="drawer" aria-label="Details" aria-hidden="true">
+  <button class="btn sm dclose" id="drawerClose"><span class="ico" data-icon="close"></span>Close</button>
+  <div id="drawerBody"></div>
+</aside>
+<div class="tooltip" id="tip" role="tooltip"></div>
+<div class="toasts" id="toasts" aria-live="polite"></div>
+
+<script src="/static/charts.js"></script>
+<script src="/static/app.js"></script>
+</body>
+</html>

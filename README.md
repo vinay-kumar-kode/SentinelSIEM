@@ -1,480 +1,237 @@
-# Sentinel SIEM – Security Operations Center (SOC) Monitoring Dashboard
+# SentinelSIEM
 
-A lightweight, web-based **Security Information and Event Management (SIEM)** dashboard designed to demonstrate the fundamental workflow of a Security Operations Center (SOC).
+A lightweight, Wazuh-style **Security Information and Event Management** system that you run on Kali Linux
+(or any Linux box) with one command. Start it, open the dashboard, type `nmap 127.0.0.1` in another
+terminal, and the attack appears in the dashboard's live security-events feed within a second. Each alert
+carries a Wazuh-style rule level, a severity (Critical / High / Medium / Low) and its MITRE ATT&CK
+tactic and technique.
 
-Sentinel SIEM centralizes security logs, visualizes monitoring statistics, manages alerts, and tracks security incidents through a modular web application.
+> Project type: educational SIEM for VAPT / SOC labs. It is not a replacement for a production SIEM.
 
-> **Project Type:** Educational / Academic SIEM Implementation
+## What it does
 
-## Overview
-
-Security Information and Event Management (SIEM) systems collect, normalize, and analyze security events from different sources to help administrators monitor threats and respond to incidents.
-
-**Sentinel SIEM** demonstrates these concepts through a centralized web interface with modules for:
-
-- Security monitoring dashboard
-- Security log management
-- Alert management
-- Incident tracking
-- Role-based user management
-- Administrator login
-- Reports and CSV/PDF export
-- REST API-based backend services
-- MongoDB data storage
-
-The project provides a simplified SOC environment suitable for learning and demonstrating core SIEM concepts.
-
-## Objectives
-
-- Centralize security log monitoring
-- Provide security event visualization
-- Manage and prioritize security alerts
-- Track incidents throughout their lifecycle
-- Store security events using MongoDB
-- Provide REST API integration between the frontend and backend
-- Demonstrate a modular SOC monitoring workflow
-
-## Technology Stack
-
-| Layer | Technologies |
+| SIEM function | SentinelSIEM component |
 |---|---|
-| Frontend | HTML5, CSS3, JavaScript, Chart.js |
-| Backend | Node.js, Express.js |
-| Database | MongoDB, Mongoose |
-| API Testing | Postman |
-| Development | VS Code, Git |
+| **Host intrusion detection** | Process monitor: kernel exec events catch offensive tools the moment they start (nmap, masscan, hydra, sqlmap, nikto, gobuster, msfconsole, msfvenom, john, hashcat, bettercap, responder, linpeas, reverse shells, nc listeners, …) |
+| **Network IDS** | Built-in sensor (scapy) on every interface, loopback included: port scans with an nmap fingerprint, stealth/OS-detection probes, sweeps, floods, ARP spoofing, Metasploit exploits, shells, SQLi/XSS in HTTP, cleartext passwords |
+| **File integrity monitoring** | SHA-256 checks of passwd/shadow/group, sudoers, SSH `authorized_keys`, cron, systemd units, PAM, `ld.so.preload`, shell start-up files, with a line diff of what changed |
+| **Log analysis** | systemd journal (Kali's default), `/var/log/auth.log`, Apache/Nginx logs, syslog receiver (UDP+TCP 514) for other machines, HTTP ingest API |
+| **Correlation** | 75 rules mapped to MITRE ATT&CK with Wazuh levels 0-15, thresholds, sequences (brute force → successful login), de-duplication |
+| **Dashboard** | Overview, Threat Hunting, MITRE ATT&CK matrix, Incidents (triage + notes), Discover, File Integrity, Agents, Rules, Server status. Light and dark theme, live alert toasts, login |
+| **Reporting** | CSV export of alerts, incidents and raw events; `data/alerts.json` (one JSON alert per line, like Wazuh's `alerts.json`) |
 
-## System Architecture
+Everything runs offline (no CDN, no internet), so it also works on isolated host-only lab networks.
 
-The application follows a client-server architecture:
+### Severity, the same bands as Wazuh
 
-```text
-┌──────────────────────────────┐
-│        Web Browser           │
-│   Dashboard / Logs / Alerts  │
-│       / Incidents            │
-└──────────────┬───────────────┘
-               │
-               │ REST API
-               ▼
-┌──────────────────────────────┐
-│       Node.js + Express      │
-│                              │
-│ Routes → Controllers         │
-│                              │
-│ Dashboard / Logs / Alerts    │
-│ Incidents / Reports          │
-└──────────────┬───────────────┘
-               │
-               │ Mongoose
-               ▼
-┌──────────────────────────────┐
-│           MongoDB            │
-│                              │
-│ Logs / Alerts / Incidents    │
-│ Users                        │
-└──────────────────────────────┘
-```
-
-The browser communicates with REST APIs implemented using Express.js. Controllers process requests and Mongoose provides interaction with MongoDB.
-
-## Key Modules
-
-### 1. Administrator Login
-
-The login module provides an administrator entry point before accessing the SIEM dashboard.
-
-![Login Module]
-<img width="1192" height="828" alt="login" src="https://github.com/user-attachments/assets/baa194f2-c774-4bf3-b0f2-0cd572eb97b2" />
-
-
-### 2. SOC Dashboard
-
-The dashboard provides an overview of the security environment, including:
-
-- Total logs
-- Active alerts
-- Critical alerts
-- Online hosts
-- Threat score
-- Event timeline
-- Severity distribution
-- Recent alerts
-- Recent logs
-
-![SOC Dashboard]
-<img width="1192" height="838" alt="dashboard" src="https://github.com/user-attachments/assets/b71895b6-be9a-4487-8ed5-9697a0bf3011" />
-
-
-### 3. Security Logs
-
-The Logs module displays security events with:
-
-- Timestamp
-- Source IP
-- Severity
-- Event type
-- Current status
-
-It also provides search and export functionality to assist with log analysis.
-
-![Security Logs]
-<img width="1192" height="496" alt="logs" src="https://github.com/user-attachments/assets/23965306-a52e-400d-b329-307352d746ef" />
-
-
-### 4. Security Alerts
-
-The Alerts module prioritizes security events according to severity and provides actions for handling alerts.
-
-The dashboard tracks:
-
-- Total alerts
-- Critical alerts
-- Open alerts
-- Resolved alerts
-
-Analysts can acknowledge or resolve security alerts.
-
-![Security Alerts]
-<img width="1192" height="412" alt="alerts" src="https://github.com/user-attachments/assets/d80b1fa8-bb5a-4e09-9f48-5da7240ac1cd" />
-
-
-### 5. Incident Management
-
-The Incident Management module tracks detected incidents and their lifecycle.
-
-It includes:
-
-- Incident ID
-- Detection time
-- Priority
-- Incident type
-- Assigned analyst
-- Current status
-- Assignment and closure actions
-
-The incident lifecycle is represented using statuses such as **Open**, **In Progress**, and **Closed**. Incident identifiers are allocated as gapless `INC-1001` style values from an atomic MongoDB counter, so concurrent creation cannot collide.
-
-![Incident Management]
-<img width="1192" height="824" alt="incidents" src="https://github.com/user-attachments/assets/881a0d7b-e8e4-4041-ae88-8ff55d0240d3" />
-
-### 6. User Management (admin only)
-
-Administrators can create, edit, disable and delete accounts, and change the role between `analyst` and `admin`.
-
-- Usernames are normalised to lower case and must be unique
-- Passwords are stored as scrypt digests, never plaintext
-- An admin cannot delete their own account
-- The last active administrator cannot be demoted, disabled or deleted, which would otherwise lock the deployment out of user and settings management
-- Analysts do not see this page, and the API rejects their attempts with `403`
-
-### 7. SOC Settings (admin only)
-
-A single settings document holds the tuning knobs:
-
-- Organisation name
-- Auto-refresh interval (2–300 s), which the dashboard actually polls at
-- Log retention in days
-- Auto-escalation severity threshold
-- Whether to mask source IPs in exported reports
-
-## Security
-
-- Passwords are hashed with scrypt (`salt:hash`) and compared in constant time
-- Login is session-token based; the token lives on the user document with an 8 hour expiry, so logging out or disabling an account invalidates it immediately
-- Login failures return one message for both an unknown user and a wrong password, so the response does not reveal which accounts exist
-- Every route except `/api/health` and `/api/auth/login` requires a bearer token; user and settings writes additionally require the `admin` role
-- All interpolated values are HTML-escaped before being placed into a table, so a log message cannot inject markup
-- `?sort=` is validated against an allow-list rather than interpolated into the query
-- The backend serves the frontend off its own disk on a single origin and refuses any request under `/backend`, so `.env` and the source tree are not downloadable
-
-## Database
-
-Collections:
-
-| Collection | Purpose |
-|---|---|
-| `logs` | Raw security events |
-| `alerts` | Escalated events with an analyst workflow state |
-| `incidents` | Investigations, optionally linked to the alerts that raised them |
-| `users` | Accounts, roles and session tokens |
-| `settings` | Single SOC configuration document, keyed `soc` |
-| `counters` | Atomic sequences for incident identifiers |
-
-`logs` stores timestamp, source IP, source, event type, severity, message and status. Severity is a Mongoose enum of `Low`, `Medium`, `High`, `Critical` in **title case** — the API rejects anything else with `400`.
-
-Seed the database with a realistic week of activity:
-
-```bash
-cd backend
-npm run seed          # wipe and reseed
-npm run seed -- --keep   # append without wiping
-```
-
-This creates 700 logs, 60 alerts, 18 incidents, 6 users and the settings document. Sign in with **admin / admin123**.
-
-## Backend
-
-The backend exposes the full REST API. Express routes delegate to controllers, which talk to MongoDB through Mongoose models. The three list endpoints are server-paginated.
-
-```text
-backend/
-├── config/
-│   └── database.js          # mongoose connection
-├── controllers/
-│   ├── alertController.js
-│   ├── authController.js
-│   ├── dashboardController.js
-│   ├── incidentController.js
-│   ├── logController.js
-│   ├── settingsController.js
-│   └── userController.js
-├── middleware/
-│   └── auth.js              # requireAuth, requireRole
-├── models/
-│   ├── Alert.js
-│   ├── Counter.js           # atomic id sequences
-│   ├── Incident.js
-│   ├── Log.js
-│   ├── Settings.js
-│   └── User.js
-├── routes/
-│   ├── alertRoutes.js
-│   ├── authRoutes.js
-│   ├── dashboardRoutes.js
-│   ├── incidentRoutes.js
-│   ├── logRoutes.js
-│   ├── settingsRoutes.js
-│   └── userRoutes.js
-├── utils/
-│   └── paginate.js          # shared paging / sorting for list routes
-├── .env                     # gitignored
-├── package.json
-├── seed.js
-└── server.js
-```
-
-### API
-
-| Method | Route | Auth | Purpose |
-|---|---|---|---|
-| `GET` | `/api/health` | public | Liveness check |
-| `POST` | `/api/auth/login` | public | Exchange credentials for a token |
-| `GET` | `/api/auth/me` | any | Current user |
-| `POST` | `/api/auth/logout` | any | Invalidate the token |
-| `GET` | `/api/dashboard` | any | Card totals, severity rollup, 24 h timeline, recent activity |
-| `GET` `POST` | `/api/logs` | any | List (paged) / create |
-| `GET` `DELETE` | `/api/logs/:id` | any | Fetch / delete |
-| `GET` | `/api/logs/stats` | any | Severity rollup |
-| `GET` `POST` | `/api/alerts` | any | List (paged) / create |
-| `GET` `DELETE` | `/api/alerts/:id` | any | Fetch / delete |
-| `PATCH` | `/api/alerts/:id/acknowledge` | any | Triage |
-| `PATCH` | `/api/alerts/:id/resolve` | any | Close out |
-| `GET` | `/api/alerts/stats` | any | Severity and status rollup |
-| `GET` `POST` | `/api/incidents` | any | List (paged) / create |
-| `GET` `DELETE` | `/api/incidents/:id` | any | Fetch (with alerts populated) / delete |
-| `PATCH` | `/api/incidents/:id/assign` | any | Assign, moves to In Progress |
-| `PATCH` | `/api/incidents/:id/close` | any | Close with a resolution |
-| `GET` | `/api/incidents/stats` | any | Status rollup |
-| `GET` | `/api/users` | any | List accounts |
-| `POST` `PUT` `DELETE` | `/api/users`, `/api/users/:id` | **admin** | Manage accounts |
-| `GET` | `/api/settings` | any | Read SOC settings |
-| `PUT` | `/api/settings` | **admin** | Update SOC settings |
-
-### List query parameters
-
-`GET /api/logs`, `/api/alerts` and `/api/incidents` accept:
-
-| Parameter | Default | Notes |
+| Severity | Rule level | Examples |
 |---|---|---|
-| `page` | `1` | 1-based; values below 1 are clamped |
-| `limit` | `25` | Capped at 100 |
-| `sort` | `-timestamp` | Allow-listed fields only |
-| `search` | – | Regex across the module's text fields, escaped |
-| filters | – | `severity`, `source`, `status`, `priority` as applicable |
+| **Critical** | 15 or higher | `nmap -A` / `--script`, reverse shell, ARP spoofing, Metasploit backdoor exploits, login after brute force, sqlmap |
+| **High** | 12 to 14 | `nmap` port scan, TCP port scan on the wire, stealth scan, hydra, SSH brute force, new user, sudoers / SSH key changes |
+| **Medium** | 7 to 11 | ping sweep tools, nc listener, UDP scan, XSS, password crackers, privileged group change |
+| **Low** | 0 to 6 | sudo to root, packet sniffer started, searchsploit, SSH banner grab |
 
-The response envelope is:
-
-```json
-{
-  "success": true,
-  "count": 700,
-  "total": 700,
-  "page": 1,
-  "limit": 25,
-  "pages": 28,
-  "data": []
-}
-```
-
-## Frontend Structure
-
-Static HTML/CSS/JS, no build step and no bundler. The backend serves these files directly, so the whole app runs on a single origin.
-
-```text
-SIEM-Dashboard/
-├── index.html            # login
-├── dashboard.html
-├── logs.html
-├── alerts.html
-├── incidents.html
-├── reports.html
-├── users.html            # admin only
-├── settings.html         # admin only
-│
-├── api.js                # shared runtime: session, transport, UI helpers
-├── login.js
-├── dashboard.js
-├── logs.js
-├── alerts.js
-├── incidents.js
-├── reports.js
-├── users.js
-├── settings.js
-│
-├── style.css             # login screen only
-├── layout.css            # shared page shell (sidebar, header, tables)
-├── components.css        # shared buttons, badges, pagination, modal, toast
-├── dashboard.css
-├── logs.css
-├── alerts.css
-├── incidents.css
-├── reports.css
-├── users.css
-├── settings.css
-└── backend/
-```
-
-`api.js` is loaded by every page and exposes globals — the pages are classic scripts, not ES modules. It holds the session token helpers, the auth guard, `apiFetch`/`apiGet`/`apiPost`/…, HTML escaping, date formatting, toasts, pagination rendering and the page clock. A page script calls `initPage()` first, which bails out to the login page when there is no token.
-
-`layout.css` and `components.css` are shared because the sidebar, header and table styling had been copy-pasted into all five page stylesheets. Page stylesheets now only describe what is unique to their page.
-
-## Installation
-
-### Prerequisites
-
-Make sure the following are installed:
-
-- Node.js
-- npm
-- MongoDB
-- Git
-
-### 1. Clone the repository
+## Quick start on Kali Linux
 
 ```bash
+# 1. dependencies (normally already installed on Kali)
+sudo apt install -y python3-flask python3-scapy
+
+# 2. get the code
 git clone https://github.com/vinay-kumar-kode/SIEM-Dashboard.git
 cd SIEM-Dashboard
+
+# 3. run it (root is needed for the network sensor and real-time process monitoring)
+sudo python3 sentinel.py run
 ```
 
-### 2. Install backend dependencies
+The terminal prints the dashboard address and the first login:
+
+```
+  Dashboard : http://192.168.56.102:8000/   (on this machine: http://127.0.0.1:8000/)
+  Login     : admin / admin      change it:  python3 sentinel.py passwd admin
+  Sensor    : ON   sniffing lo, eth0
+  Processes : ON   real-time (kernel exec events)
+  FIM       : ON   every 10s
+  Logs      : ON   systemd journal
+  Syslog    : ON   udp+tcp/514
+```
+
+Open **http://127.0.0.1:8000** in Firefox, log in with **admin / admin**, then change the password
+(user menu → *Server status & password*, or `python3 sentinel.py passwd admin`).
+
+To run it in the background instead: `sudo sh start.sh` (log in `data/sentinel.log`) and `sudo sh stop.sh`.
+
+### Try it: detect nmap
+
+Open a second terminal on Kali and run any of these, then watch the Overview page:
+
+| Command | Alerts you get |
+|---|---|
+| `nmap 127.0.0.1` | **PROC-001** Port scanner executed (High, T1046 Network Service Discovery) + **NET-001** TCP port scan detected with *nmap SYN-scan fingerprint* (High) |
+| `sudo nmap -A 127.0.0.1` | **PROC-002** Aggressive / scripted nmap scan (Critical, T1595.002) + **NET-003** Stealth scan / OS fingerprinting (High) |
+| `nmap -sn 192.168.56.0/24` | **PROC-003** Host discovery tool (Medium, T1018) + **NET-002** sweep (ARP/ICMP) |
+| `sudo nmap <IP>` 3 times, 30 s apart | **NET-011** Sustained scanning from one source (Critical, correlation) |
+| `nc -lvnp 4444` | **PROC-012** Netcat listener (Medium, T1571) |
+| `sudo cat /etc/shadow` | **PROC-021** Credential store accessed (High, T1003.008) |
+| `sudo useradd hacker` | **PERS-001** New local user (High) + **FIM-001** user database modified |
+
+`sudo sh tools/selftest.sh` runs a safe set of these against 127.0.0.1 for you.
+`python3 tools/demo_logs.py` (with `--port 514`) replays a whole lab's worth of SSH/FTP brute force, DVWA SQLi/XSS/LFI,
+sqlmap, dirb, account-manipulation and firewall logs.
+
+## The dashboard
+
+| Page | What it shows |
+|---|---|
+| **Overview** | Agents summary, Critical/High/Medium/Low alert tiles, module cards, a **live table of the latest security events**, alert level evolution, top MITRE techniques and tactics, top attackers and agents, alerts summary by rule, events ingested |
+| **Threat Hunting** | Every rule hit with technique, tactic, description, level and rule ID; search box, severity filter, KPIs (total, level ≥ 12, authentication failures / successes), click a row for the full alert document (JSON) |
+| **MITRE ATT&CK** | All 14 enterprise tactics as a matrix; each technique cell is shaded by its alert count; click a technique for its rules and alerts |
+| **Incidents** | Alerts grouped by rule + attacker. Triage: Investigating / Close / False positive, assignee, analyst notes, evidence and related events |
+| **Discover** | All raw events (logs, sensor, process monitor, FIM) with a histogram and expandable JSON rows |
+| **File Integrity** | Recent file changes with a diff, and the list of monitored files with their hashes |
+| **Agents** | Machines reporting to the SIEM (000 = this server), status, collectors, and copy-paste commands to add more |
+| **Rules** | All 75 detection rules with level, MITRE mapping, logic and how to trigger each one in a lab |
+| **Server status** | State of every module, pipeline statistics, database size, password change |
+
+New alerts of level 7 or higher pop up as notifications on every page; the bell keeps the latest 40.
+Links such as `#/hunting?det=12`, `#/incidents?inc=3` and `#/mitre?tech=T1046` open a specific alert, incident or technique.
+
+### Search syntax (Threat Hunting and Discover)
+
+```
+process:nmap                 exact field match (case-insensitive)
+level:>=12                   numeric comparison  (>, >=, <, <=)
+technique:T1046              MITRE technique (prefix match, includes sub-techniques)
+tactic:"Credential Access"   quotes for values with spaces
+ip:192.168.56.101            source OR destination IP
+agent:kali  source:procmon   AND of several conditions
+user:*root*                  wildcard
+"union select"               free text
+-source:netsensor            exclude
+```
+
+Alert fields: `rule_id level severity tactic technique name agent source action src_ip dst_ip dst_port user process incident ip`.
+Event fields: `agent source category action severity src_ip dst_ip dst_port user service process path pid method url status ua ip`.
+
+## Adding other machines (agents)
+
+The **Agents** page shows these commands with your SIEM's IP filled in.
 
 ```bash
-cd backend
-npm install
+# Metasploitable 2 / any old Linux: syslog + Apache, vsftpd, Samba logs
+wget http://<SIEM>:8000/agent/forward_logs.sh -O /tmp/f.sh && sudo sh /tmp/f.sh <SIEM>
+
+# Ubuntu / Debian / Kali with rsyslog
+echo '*.* @<SIEM>:514' | sudo tee /etc/rsyslog.d/90-sentinelsiem.conf && sudo systemctl restart rsyslog
+
+# anything else: HTTP JSON
+curl -X POST http://<SIEM>:8000/api/ingest -H 'Content-Type: application/json' \
+     -d '{"source":"sshd","message":"Failed password for root from 10.0.0.66 port 4242 ssh2"}'
 ```
 
-### 3. Configure environment variables
+Lab layouts: on a single Kali VM the sensor sees your own attack traffic and victims forward their logs to Kali.
+With a separate SOC VM, set its VirtualBox adapter to *Promiscuous mode: Allow All* so the sensor sees the traffic
+between the attacker and the victim. Allow UDP/TCP 514 and TCP 8000 into the SIEM.
 
-Create a `.env` file inside the `backend` directory.
-
-> The variable is **`MONGO_URI`**, not `MONGODB_URI`. `config/database.js` reads `process.env.MONGO_URI`, and the process exits immediately if it is missing or unreachable.
-
-For a local MongoDB:
-
-```env
-PORT=5000
-MONGO_URI=mongodb://127.0.0.1:27017/sentinel_siem
-```
-
-For MongoDB Atlas:
-
-```env
-PORT=5000
-MONGO_URI=mongodb+srv://<user>:<password>@<cluster>.mongodb.net/sentinel_siem?retryWrites=true&w=majority
-```
-
-Do **not** commit `.env` to GitHub — it is gitignored.
-
-### 4. Seed the database
+## Command reference
 
 ```bash
-npm run seed
+sudo python3 sentinel.py run [options]        # start everything
+python3 sentinel.py passwd [user]             # set a password (creates the user)
+python3 sentinel.py ingest-pcap capture.pcap  # analyse a Wireshark capture offline
+python3 sentinel.py ingest-file access.log --type apache
+python3 sentinel.py reset                     # wipe all data and accounts (fresh lab)
 ```
 
-Creates the demo week of activity plus the `admin` account. Sign in with **admin / admin123**.
+| `run` option | Meaning |
+|---|---|
+| `--web-port 8000`, `--bind 0.0.0.0` | dashboard address (`--bind 127.0.0.1` = only this machine) |
+| `--sniff any` | sensor interfaces: `any` (default when root), `eth0`, `eth0,lo` |
+| `--bpf "host 192.168.56.101"` | limit what the sensor looks at |
+| `--no-sniff`, `--no-procmon`, `--no-fim`, `--no-local-logs`, `--no-syslog` | turn a module off |
+| `--fim-interval 10` | seconds between file-integrity scans |
+| `--syslog-port 514` | syslog port (`5514` works without root) |
+| `--tail FILE[:TYPE]` | also follow a log file (`auth`, `apache`, `vsftpd`, `syslog`, `auto`) |
+| `--admin-password PW` | set the admin password at start-up |
+| `--no-auth` | no login (isolated labs only) |
+| `--token T` | require `X-Token: T` on `/api/ingest` |
+| `--retention-days 30` | delete events older than this (0 = keep everything) |
+| `--db data/sentinel.db` | database file (global option, before `run`) |
 
-### 5. Start the backend
+## Writing your own rule
 
-```bash
-npm start        # node server.js
-npm run dev      # nodemon, restarts on change
+Add a dict to `RULES` in `sentinelsiem/rules.py` and restart:
+
+```python
+{"id": "CUST-001", "name": "Telnet usage", "level": 8,
+ "tactic": "Lateral Movement", "technique": "T1021 Remote Services",
+ "description": "Someone connected to telnet (cleartext protocol).",
+ "lab": "telnet <IP>",
+ "match": {"source": "netsensor", "dst_port": 23}},
 ```
 
-The server hosts both the API and the frontend on one origin, so there is nothing else to launch and no CORS configuration to do.
+`match` supports equality, lists, regex `R(r"...")` and negation `"!field"`. `threshold`, `requires_prior` and `ignore`
+give counting, sequence correlation and suppression (examples in the file). To recognise a new offensive tool, add its
+name to `TOOLS` in `sentinelsiem/procmon.py`.
 
-### 6. Open the app
+## How it works
 
 ```
-http://localhost:5000
+ journald / auth.log ─┐
+ syslog :514 (agents) ─┤                        ┌─> incidents  (grouped, triage)
+ HTTP /api/ingest ─────┼─> parsers ─> pipeline ─> rule engine ─┼─> detections (one per hit)  ─> dashboard / alerts.json
+ network sensor ───────┤      (normalized events)               └─> events     (everything)
+ process monitor ──────┤
+ file integrity ───────┘                         SQLite (data/sentinel.db)
 ```
 
-If you are running the backend inside WSL against a Windows-hosted browser, note that WSL's `localhost` and the Windows host are separate: reach the server from the WSL side via the gateway address instead (`ip route | awk '/default/{print $3}'`).
+```
+sentinel.py                 command line (run, passwd, ingest-pcap, ingest-file, reset)
+sentinelsiem/rules.py       75 detection rules (edit me)
+sentinelsiem/engine.py      rule engine: thresholds, sequences, suppression, incidents
+sentinelsiem/procmon.py     process monitor (kernel exec events / /proc)
+sentinelsiem/sensor.py      network IDS (scapy)
+sentinelsiem/fim.py         file integrity monitoring
+sentinelsiem/collectors.py  pipeline, syslog, journald, file tail, retention
+sentinelsiem/parsers.py     log parsing and normalization
+sentinelsiem/db.py          SQLite schema
+sentinelsiem/web.py         Flask: login + JSON API
+sentinelsiem/static/        dashboard (HTML, CSS, JS, SVG charts; no external libraries)
+agent/forward_logs.sh       log forwarder for victims
+tools/                      self-test, demo log generator, demo pcap builder
+docs/SOC_LAB_GUIDE.md       student exercises
+data/                       created at run time: sentinel.db, alerts.json, secret.key, sentinel.log
+```
 
-## Testing
+## Security notes
 
-There is no test framework in the repo, so verification was done by exercising the running server directly. Coverage:
+- Dashboard login with salted password hashes, a 12-hour session cookie (HttpOnly, SameSite=Lax), and a limit of
+  5 failed logins per minute per IP. Failed dashboard logins are themselves alerts (AUTH-001 brute force, AUTH-002 login after brute force).
+- Every value from logs is HTML-escaped; a strict Content-Security-Policy forbids inline scripts. CSV exports neutralise
+  spreadsheet formulas.
+- Passwords seen on the wire are masked (`p*******`), and the content of `/etc/shadow` is never stored by FIM.
+- The dashboard listens on all interfaces by default so lab VMs can reach it. Change the default password, or use
+  `--bind 127.0.0.1` on untrusted networks.
 
-- **API (74 checks)** — login and generic failure messages, token rejection, every read route, the full log/alert/incident lifecycles, validation failures, role enforcement for analysts, user CRUD, the last-administrator guards, disabled accounts, settings round-trip, `/backend/.env` refusal, malformed JSON handling, and logout invalidation
-- **Frontend (127 checks)** — HTML escaping against script/attribute/SQL payloads, CSV quoting, severity class mapping, formatter tolerance of bad input, query-string building, and a field-by-field contract check that every property each page script reads is actually present in the live API response
-- **Pages** — every page parses, has no duplicate element ids, loads `api.js` and `components.css`, wires logout, and has no dead navigation links
-- **Manual** — the pages were exercised in a browser against the seeded database
+## Troubleshooting
 
-The seed must be re-run between destructive test passes, since the user-management checks intentionally demote and delete accounts.
+| Symptom | Fix |
+|---|---|
+| No network alerts | Start with `sudo`. Check *Server status*: the sensor must be ON. `--sniff any` covers loopback, so scans of 127.0.0.1 are seen |
+| Process monitor says "poll" | You are not root; very short commands can be missed. Use `sudo` for real-time detection |
+| Inside Docker / WSL | The process monitor detects this and switches to exec events + /proc scan automatically |
+| `cannot bind port 514` | Another syslog daemon owns it, or no root: use `--syslog-port 5514` |
+| Empty charts | Pick a wider time range (top right), e.g. *Last 7 days* or *All time* for imported pcaps |
+| Forgot the password | `python3 sentinel.py passwd admin` |
 
-## Results
+## Limitations (good discussion points)
 
-Sentinel SIEM successfully demonstrates a simplified SOC monitoring workflow by:
-
-- Displaying security events
-- Visualizing security statistics
-- Categorizing alerts by severity
-- Managing alert status
-- Tracking incidents
-- Providing centralized monitoring through a web interface
-
-## Project Advantages
-
-- Lightweight and educational
-- Centralized security monitoring
-- Modular architecture
-- Responsive web interface
-- REST API-based backend
-- MongoDB-backed data storage
-- Extensible architecture
-
-## Future Enhancements
-
-Already implemented and previously listed here: role-based access control, user management, and server-side pagination.
-
-Potential improvements:
-
-- Real-time updates using Socket.IO instead of polling
-- Email or webhook notifications on critical alerts
-- IDS integration and log shipper agents
-- Security event correlation rules
-- Scheduled report generation
-- Log retention enforced by a TTL index rather than a stored setting
-- Per-analyst audit trail of alert and incident actions
-
-## Disclaimer
-
-This project is intended for **educational and demonstration purposes**. It is a simplified SIEM implementation and is not intended to replace production-grade enterprise SIEM platforms.
+- No TLS inspection: HTTPS attacks are only visible through web server logs, not the sensor.
+- Slow scans (`nmap -T0/-T1`) stay below the 10-second scan window. The process monitor still sees the nmap command.
+- The process monitor sees what runs on the SIEM host itself; for other machines use their logs or the network sensor.
+- The sensor inspects single TCP segments; payloads split across packets can be missed.
 
 ## Author
 
-**Vinay Kumar Kode**
-
-GitHub: https://github.com/vinay-kumar-kode
-
-Repository: https://github.com/vinay-kumar-kode/SIEM-Dashboard
+**Vinay Kumar Kode** · GitHub: https://github.com/vinay-kumar-kode · Repository: https://github.com/vinay-kumar-kode/SIEM-Dashboard

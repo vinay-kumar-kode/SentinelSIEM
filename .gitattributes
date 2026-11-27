@@ -1,0 +1,8 @@
+# Scripts run on Kali: keep Unix line endings even when checked out on Windows
+*.sh   text eol=lf
+*.py   text eol=lf
+*.html text eol=lf
+*.css  text eol=lf
+*.js   text eol=lf
+*.svg  text eol=lf
+*.md   text eol=lf
