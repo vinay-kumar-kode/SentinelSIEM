@@ -38,8 +38,8 @@ Everything runs offline (no CDN, no internet), so it also works on isolated host
 sudo apt install -y python3-flask python3-scapy
 
 # 2. get the code
-git clone https://github.com/vinay-kumar-kode/SIEM-Dashboard.git
-cd SIEM-Dashboard
+git clone https://github.com/vinay-kumar-kode/SentinelSIEM.git
+cd SentinelSIEM
 
 # 3. run it (root is needed for the network sensor and real-time process monitoring)
 sudo python3 sentinel.py run
@@ -234,4 +234,4 @@ data/                       created at run time: sentinel.db, alerts.json, secre
 
 ## Author
 
-**Vinay Kumar Kode** · GitHub: https://github.com/vinay-kumar-kode · Repository: https://github.com/vinay-kumar-kode/SIEM-Dashboard
+**Vinay Kumar Kode** · GitHub: https://github.com/vinay-kumar-kode · Repository: https://github.com/vinay-kumar-kode/SentinelSIEM
