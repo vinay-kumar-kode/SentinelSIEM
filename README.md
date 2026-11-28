@@ -225,13 +225,6 @@ data/                       created at run time: sentinel.db, alerts.json, secre
 | Empty charts | Pick a wider time range (top right), e.g. *Last 7 days* or *All time* for imported pcaps |
 | Forgot the password | `python3 sentinel.py passwd admin` |
 
-## Limitations (good discussion points)
-
-- No TLS inspection: HTTPS attacks are only visible through web server logs, not the sensor.
-- Slow scans (`nmap -T0/-T1`) stay below the 10-second scan window. The process monitor still sees the nmap command.
-- The process monitor sees what runs on the SIEM host itself; for other machines use their logs or the network sensor.
-- The sensor inspects single TCP segments; payloads split across packets can be missed.
-
 ## Author
 
 **Vinay Kumar Kode** · GitHub: https://github.com/vinay-kumar-kode · Repository: https://github.com/vinay-kumar-kode/SentinelSIEM
